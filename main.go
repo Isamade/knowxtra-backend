@@ -5,19 +5,59 @@ import (
 	"net/http"
 	"os"
 
+	"knowxtra-backend/db"
+	"knowxtra-backend/gcs"
 	"knowxtra-backend/handlers"
+	"knowxtra-backend/middleware"
 )
 
 func main() {
+	// Initialize MongoDB
+	db.ConnectDB()
+
+	// Initialize GCS
+	if err := gcs.InitGCS(); err != nil {
+		log.Printf("GCS initialization warning: %v. Uploads will fail until configured.", err)
+	}
+
 	// Setup Mux with Go 1.22+ routing features
 	mux := http.NewServeMux()
 
-	// Register Routes
+	// --- Public API Routes ---
 	mux.HandleFunc("GET /api/quotes", handlers.GetQuotes)
 	mux.HandleFunc("GET /api/articles", handlers.GetArticles)
 	mux.HandleFunc("GET /api/articles/{id}", handlers.GetArticleByID)
 	mux.HandleFunc("GET /api/events", handlers.GetEvents)
 	mux.HandleFunc("GET /api/events/{id}", handlers.GetEventByID)
+	mux.HandleFunc("GET /api/products", handlers.GetProducts)
+	mux.HandleFunc("GET /api/products/{id}", handlers.GetProductByID)
+
+	// --- Auth & Admin Login Route ---
+	mux.HandleFunc("POST /api/admin/login", handlers.LoginAdmin)
+
+	// --- Admin CRUD Routes (JWT Guard Protected) ---
+	// Quotes CRUD
+	mux.HandleFunc("POST /api/quotes", middleware.RequireAdmin(handlers.CreateQuote))
+	mux.HandleFunc("PUT /api/quotes/{id}", middleware.RequireAdmin(handlers.UpdateQuote))
+	mux.HandleFunc("DELETE /api/quotes/{id}", middleware.RequireAdmin(handlers.DeleteQuote))
+
+	// Articles CRUD
+	mux.HandleFunc("POST /api/articles", middleware.RequireAdmin(handlers.CreateArticle))
+	mux.HandleFunc("PUT /api/articles/{id}", middleware.RequireAdmin(handlers.UpdateArticle))
+	mux.HandleFunc("DELETE /api/articles/{id}", middleware.RequireAdmin(handlers.DeleteArticle))
+
+	// Events CRUD
+	mux.HandleFunc("POST /api/events", middleware.RequireAdmin(handlers.CreateEvent))
+	mux.HandleFunc("PUT /api/events/{id}", middleware.RequireAdmin(handlers.UpdateEvent))
+	mux.HandleFunc("DELETE /api/events/{id}", middleware.RequireAdmin(handlers.DeleteEvent))
+
+	// Products CRUD
+	mux.HandleFunc("POST /api/products", middleware.RequireAdmin(handlers.CreateProduct))
+	mux.HandleFunc("PUT /api/products/{id}", middleware.RequireAdmin(handlers.UpdateProduct))
+	mux.HandleFunc("DELETE /api/products/{id}", middleware.RequireAdmin(handlers.DeleteProduct))
+
+	// Upload API
+	mux.HandleFunc("POST /api/upload", middleware.RequireAdmin(handlers.UploadImageHandler))
 
 	// Apply Middlewares
 	handler := loggingMiddleware(corsMiddleware(mux))

@@ -3,8 +3,10 @@ FROM golang:1.26-bookworm AS builder
 
 WORKDIR /app
 
-# Copy go.mod first to leverage Docker cache
-COPY go.mod ./
+# Copy dependency files
+COPY go.mod go.sum ./
+
+# Download dependencies
 RUN go mod download
 
 # Copy the source code

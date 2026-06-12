@@ -1,226 +1,212 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"strconv"
+	"strings"
+	"time"
 
+	"knowxtra-backend/db"
+	"knowxtra-backend/gcs"
 	"knowxtra-backend/models"
+
+	"github.com/golang-jwt/jwt/v5"
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo/options"
+	"golang.org/x/crypto/bcrypt"
 )
-
-// Mock Data
-var quotes = []models.Quote{
-	{
-		Text:   "The important thing is not to stop questioning. Curiosity has its own reason for existence.",
-		Author: "Albert Einstein",
-		Title:  "Theoretical Physicist",
-	},
-	{
-		Text:   "There is no story that is not true. The story-teller is the memory of the people.",
-		Author: "Chinua Achebe",
-		Title:  "Novelist & Scholar",
-	},
-	{
-		Text:   "The greatest threat to freedom is the absence of criticism.",
-		Author: "Wole Soyinka",
-		Title:  "Nobel Laureate in Literature",
-	},
-	{
-		Text:   "We face neither East nor West; we face forward.",
-		Author: "Kwame Nkrumah",
-		Title:  "Statesman & Pan-Africanist",
-	},
-	{
-		Text:   "The single story creates stereotypes, and the problem with stereotypes is not that they are untrue, but that they are incomplete.",
-		Author: "Chimamanda Ngozi Adichie",
-		Title:  "Author & Feminist Icon",
-	},
-	{
-		Text:   "Nothing in life is to be feared, it is only to be understood. Now is the time to understand more.",
-		Author: "Marie Curie",
-		Title:  "Physicist & Nobel Laureate",
-	},
-	{
-		Text:   "If I have seen further it is by standing on the shoulders of Giants.",
-		Author: "Sir Isaac Newton",
-		Title:  "Mathematician & Physicist",
-	},
-	{
-		Text:   "We must encourage our youth to seek knowledge not just for livelihood, but for progressive service.",
-		Author: "Grace Alele-Williams",
-		Title:  "Pioneering Mathematician & Educator",
-	},
-}
-
-var articles = []models.Article{
-	{
-		ID:       1,
-		Category: "Leadership",
-		Title:    "The Future of Corporate Capacity",
-		Author:   "Dr. Chidi Nnamdi",
-		Date:     "May 28, 2026",
-		Image:    "https://images.unsplash.com/photo-1540575467063-178a50c2df87",
-		Excerpt:  "A deep dive into how AI and modern learning are reshaping corporate structures across Africa.",
-		Content: []string{
-			"In the contemporary landscape of global enterprise, the concept of corporate capacity is undergoing a paradigm shift. Traditional models focused on standardized competencies are no longer sufficient to navigate the rapid evolution of technology and socio-political dynamics.",
-			"To raise corporate performance to global standards, African organizations must implement continuous learning architectures driven by collaborative technology. This means transitioning from passive seminar styles to active capacity development where employees directly apply learnings to high-impact workflows.",
-			"Moreover, the integration of Artificial Intelligence (AI) into daily corporate activities offers an unprecedented boost in operational efficiency. Far from rendering human talent redundant, AI empowers capacity planners and executives to make highly informed, data-driven decisions that generate lasting economic and social value.",
-		},
-	},
-	{
-		ID:       2,
-		Category: "Governance",
-		Title:    "Effective Systems for Progressive Leadership",
-		Author:   "Prof. Folake Alao",
-		Date:     "April 19, 2026",
-		Image:    "https://images.unsplash.com/photo-1573164713988-8665fc963095",
-		Excerpt:  "Bridging the gap between citizens and administrators to build lasting intellectual infrastructure.",
-		Content: []string{
-			"Good governance is not merely an administrative ideal; it is the cornerstone of sustainable developmental initiatives. To achieve lasting progressive change, modern institutions require bridges of absolute transparency between citizen advocates and policy makers.",
-			"Through strategic capacity building, public administrators can develop the necessary political and social frameworks to raise governmental efficiency to global standards. This requires standardizing policy feedback loops and standardizing digital access to public archives.",
-			"When public institutions leverage networks of top-notch corporate experts, the resulting social value creates a resilient, high-trust ecosystem that naturally facilitates long-term civic engagement and political stability.",
-		},
-	},
-	{
-		ID:       3,
-		Category: "Capacity",
-		Title:    "Fostering Innovation in Nigerian Institutions",
-		Author:   "Engr. Tunde Bakare",
-		Date:     "March 22, 2026",
-		Image:    "https://images.unsplash.com/photo-1531482615713-2afd69097998",
-		Excerpt:  "Critical analysis of building technological frameworks to meet global engineering standards.",
-		Content: []string{
-			"Innovation within institutional frameworks is often met with resistance due to legacy configurations. However, building robust capacity means designing technical frameworks that naturally accommodate progressive technological integration.",
-			"By focusing strategic investments on digital skills, engineering infrastructure, and collaborative networks, Nigerian corporate bodies can establish a leadership pipeline capable of driving high-end technological outputs.",
-			"We are at a unique juncture where the adoption of standard cloud architectures and modern data solutions can rapidly close the operational gap, raising standard industry profiles to elite global benchmarks.",
-		},
-	},
-	{
-		ID:       4,
-		Category: "Education",
-		Title:    "Modern Curation & Digital Library Systems",
-		Author:   "Mrs. Amara Okafor",
-		Date:     "February 10, 2026",
-		Image:    "https://images.unsplash.com/photo-1507842217343-583bb7270b66",
-		Excerpt:  "Exploring the evolution of resource management, digital curation, and modern libraries.",
-		Content: []string{
-			"The digital age has transformed library services from static archives of physical volumes to active, high-impact networks of dynamic global knowledge curation.",
-			"Modern university and corporate libraries must deploy intelligent metadata extraction and cloud retrieval layers to support researchers on-demand. Digital resource standardisation ensures that knowledge remains accessible and organized across institutions.",
-			"By providing self-service academic portals and digital research repositories, educational institutions can drastically enhance student onboarding pipelines and empower the next generation of intellectual leaders.",
-		},
-	},
-}
-
-var events = []models.Event{
-	{
-		ID:            1,
-		Date:          "OCT 24",
-		Month:         "OCT",
-		Day:           "24",
-		Year:          "2026",
-		Title:         "Global Leadership Summit",
-		Location:      "Eko Hotels & Suites, Victoria Island, Lagos, NG",
-		Time:          "09:00 AM WAT",
-		Image:         "https://images.unsplash.com/photo-1540575467063-178a50c2df87",
-		Category:      "Leadership",
-		Price:         "₦35,000",
-		Cost:          "₦25,000",
-		Excerpt:       "The flagship capacity development summit of the year. Join top-notch global executives, governmental heads, and business leaders as we outline strategic institutional guidelines to meet modern global benchmarks.",
-		Description:   "The flagship capacity development summit of the year. Join top-notch global executives, governmental heads, and business leaders as we outline strategic institutional guidelines to meet modern global benchmarks.",
-		SeatsTotal:    50,
-		SeatsLeft:     12,
-		Attendees: []string{
-			"https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=80&h=80&q=80",
-			"https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=80&h=80&q=80",
-			"https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=80&h=80&q=80",
-			"https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=80&h=80&q=80",
-		},
-		AttendeeCount: 148,
-		Highlights: []string{
-			"Executive Networking session",
-			"Keynote speech by Global Capacity Experts",
-			"Panel discussions on African integration",
-			"Interactive Masterclass workshops",
-		},
-	},
-	{
-		ID:            2,
-		Date:          "NOV 12",
-		Month:         "NOV",
-		Day:           "12",
-		Year:          "2026",
-		Title:         "Capacity Seminar",
-		Location:      "Transcorp Hilton, Abuja, NG",
-		Time:          "10:30 AM WAT",
-		Image:         "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4",
-		Category:      "Capacity Development",
-		Price:         "Free Access",
-		Cost:          "Free (Registration Required)",
-		Excerpt:       "An intensive seminar designed to deliver advanced organizational restructuring models, modern digital curriculum resources, and progressive leadership capacity building.",
-		Description:   "An intensive seminar designed to deliver advanced organizational restructuring models, modern digital curriculum resources, and progressive leadership capacity building.",
-		SeatsTotal:    100,
-		SeatsLeft:     24,
-		Attendees: []string{
-			"https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=80&h=80&q=80",
-			"https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=80&h=80&q=80",
-			"https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=80&h=80&q=80",
-			"https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=80&h=80&q=80",
-		},
-		AttendeeCount: 312,
-		Highlights: []string{
-			"Strategic corporate capacity blueprints",
-			"Digital repository development guides",
-			"Workplace performance optimization",
-			"Certificate of participation",
-		},
-	},
-	{
-		ID:            3,
-		Date:          "DEC 05",
-		Month:         "DEC",
-		Day:           "05",
-		Year:          "2026",
-		Title:         "Executive Workshop",
-		Location:      "Movenpick Ambassador Hotel, Accra, GH",
-		Time:          "02:00 PM GMT",
-		Image:         "https://images.unsplash.com/photo-1531482615713-2afd69097998",
-		Category:      "Executive Masterclass",
-		Price:         "₦70,000",
-		Cost:          "₦70,000",
-		Excerpt:       "Hands-on intensive masterclass tailored specifically for decision-makers in governance and executive corporate levels. Focuses on change management, modern governance models, and progressive structural pipelines.",
-		Description:   "Hands-on intensive masterclass tailored specifically for decision-makers in governance and executive corporate levels. Focuses on change management, modern governance models, and progressive structural pipelines.",
-		SeatsTotal:    30,
-		SeatsLeft:     8,
-		Attendees: []string{
-			"https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=80&h=80&q=80",
-			"https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=80&h=80&q=80",
-			"https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=80&h=80&q=80",
-			"https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=80&h=80&q=80",
-		},
-		AttendeeCount: 88,
-		Highlights: []string{
-			"Case study analysis on modern governance",
-			"One-on-one consulting clinic",
-			"Peer-to-peer benchmarking tools",
-			"Digital executive resources toolkit",
-		},
-	},
-}
 
 // WriteJSON sends a JSON response with status code
 func WriteJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(data)
+	_ = json.NewEncoder(w).Encode(data)
 }
+
+// getNextID helper to generate auto-incrementing integer IDs
+func getNextID(collectionName string) int {
+	coll := db.DB.Collection(collectionName)
+	opts := options.FindOne().SetSort(bson.M{"id": -1})
+	var result bson.M
+	err := coll.FindOne(context.Background(), bson.M{}, opts).Decode(&result)
+	if err != nil {
+		return 1
+	}
+	if idVal, ok := result["id"]; ok {
+		switch v := idVal.(type) {
+		case int32:
+			return int(v) + 1
+		case int64:
+			return int(v) + 1
+		case int:
+			return v + 1
+		case float64:
+			return int(v) + 1
+		}
+	}
+	return 1
+}
+
+// --- Auth Handler ---
+
+// LoginAdmin authenticates the admin and returns a JWT token
+func LoginAdmin(w http.ResponseWriter, r *http.Request) {
+	var creds struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+
+	coll := db.DB.Collection("admins")
+	var admin models.Admin
+	err := coll.FindOne(context.Background(), bson.M{"username": creds.Username}).Decode(&admin)
+	if err != nil {
+		WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid username or password"})
+		return
+	}
+
+	err = bcrypt.CompareHashAndPassword([]byte(admin.PasswordHash), []byte(creds.Password))
+	if err != nil {
+		WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid username or password"})
+		return
+	}
+
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		jwtSecret = "supersecretjwtkey123"
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"username": admin.Username,
+		"exp":      time.Now().Add(24 * time.Hour).Unix(),
+	})
+
+	tokenString, err := token.SignedString([]byte(jwtSecret))
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to generate token"})
+		return
+	}
+
+	WriteJSON(w, http.StatusOK, map[string]string{"token": tokenString})
+}
+
+// --- Quotes Handlers ---
 
 // GetQuotes returns list of quotes
 func GetQuotes(w http.ResponseWriter, r *http.Request) {
+	coll := db.DB.Collection("quotes")
+	cursor, err := coll.Find(context.Background(), bson.M{})
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	defer cursor.Close(context.Background())
+
+	var quotes []models.Quote
+	if err := cursor.All(context.Background(), &quotes); err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if quotes == nil {
+		quotes = []models.Quote{}
+	}
 	WriteJSON(w, http.StatusOK, quotes)
 }
 
+// CreateQuote inserts a new quote (Admin only)
+func CreateQuote(w http.ResponseWriter, r *http.Request) {
+	var quote models.Quote
+	if err := json.NewDecoder(r.Body).Decode(&quote); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+	quote.ID = getNextID("quotes")
+	coll := db.DB.Collection("quotes")
+	_, err := coll.InsertOne(context.Background(), quote)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	WriteJSON(w, http.StatusCreated, quote)
+}
+
+// UpdateQuote replaces an existing quote (Admin only)
+func UpdateQuote(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid quote ID"})
+		return
+	}
+
+	var quote models.Quote
+	if err := json.NewDecoder(r.Body).Decode(&quote); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+	quote.ID = id
+
+	coll := db.DB.Collection("quotes")
+	result, err := coll.ReplaceOne(context.Background(), bson.M{"id": id}, quote)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if result.MatchedCount == 0 {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Quote not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, quote)
+}
+
+// DeleteQuote removes a quote (Admin only)
+func DeleteQuote(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid quote ID"})
+		return
+	}
+
+	coll := db.DB.Collection("quotes")
+	result, err := coll.DeleteOne(context.Background(), bson.M{"id": id})
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if result.DeletedCount == 0 {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Quote not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]string{"message": "Quote deleted successfully"})
+}
+
+// --- Articles Handlers ---
+
 // GetArticles returns list of articles
 func GetArticles(w http.ResponseWriter, r *http.Request) {
+	coll := db.DB.Collection("articles")
+	cursor, err := coll.Find(context.Background(), bson.M{})
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	defer cursor.Close(context.Background())
+
+	var articles []models.Article
+	if err := cursor.All(context.Background(), &articles); err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if articles == nil {
+		articles = []models.Article{}
+	}
 	WriteJSON(w, http.StatusOK, articles)
 }
 
@@ -233,18 +219,113 @@ func GetArticleByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, article := range articles {
-		if article.ID == id {
-			WriteJSON(w, http.StatusOK, article)
-			return
-		}
+	coll := db.DB.Collection("articles")
+	var article models.Article
+	err = coll.FindOne(context.Background(), bson.M{"id": id}).Decode(&article)
+	if err != nil {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Article not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, article)
+}
+
+// CreateArticle inserts a new article (Admin only)
+func CreateArticle(w http.ResponseWriter, r *http.Request) {
+	var article models.Article
+	if err := json.NewDecoder(r.Body).Decode(&article); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+	article.ID = getNextID("articles")
+	coll := db.DB.Collection("articles")
+	_, err := coll.InsertOne(context.Background(), article)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	WriteJSON(w, http.StatusCreated, article)
+}
+
+// UpdateArticle replaces an existing article (Admin only)
+func UpdateArticle(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid article ID"})
+		return
 	}
 
-	WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Article not found"})
+	var article models.Article
+	if err := json.NewDecoder(r.Body).Decode(&article); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+	article.ID = id
+
+	coll := db.DB.Collection("articles")
+	result, err := coll.ReplaceOne(context.Background(), bson.M{"id": id}, article)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if result.MatchedCount == 0 {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Article not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, article)
 }
+
+// DeleteArticle removes an article (Admin only)
+func DeleteArticle(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid article ID"})
+		return
+	}
+
+	coll := db.DB.Collection("articles")
+	result, err := coll.DeleteOne(context.Background(), bson.M{"id": id})
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if result.DeletedCount == 0 {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Article not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]string{"message": "Article deleted successfully"})
+}
+
+// --- Events Handlers ---
 
 // GetEvents returns list of events
 func GetEvents(w http.ResponseWriter, r *http.Request) {
+	coll := db.DB.Collection("events")
+	cursor, err := coll.Find(context.Background(), bson.M{})
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	defer cursor.Close(context.Background())
+
+	var events []models.Event
+	if err := cursor.All(context.Background(), &events); err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if events == nil {
+		events = []models.Event{}
+	}
+
+	// Populate dynamic ExternalURL
+	baseURL := os.Getenv("EXTERNAL_EVENT_BASE_URL")
+	for i := range events {
+		if events[i].ExternalID != "" && baseURL != "" {
+			events[i].ExternalURL = baseURL + events[i].ExternalID
+		}
+	}
+
 	WriteJSON(w, http.StatusOK, events)
 }
 
@@ -257,12 +338,311 @@ func GetEventByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, event := range events {
-		if event.ID == id {
-			WriteJSON(w, http.StatusOK, event)
+	coll := db.DB.Collection("events")
+	var event models.Event
+	err = coll.FindOne(context.Background(), bson.M{"id": id}).Decode(&event)
+	if err != nil {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Event not found"})
+		return
+	}
+
+	// Populate dynamic ExternalURL
+	baseURL := os.Getenv("EXTERNAL_EVENT_BASE_URL")
+	if event.ExternalID != "" && baseURL != "" {
+		event.ExternalURL = baseURL + event.ExternalID
+	}
+
+	WriteJSON(w, http.StatusOK, event)
+}
+
+// CreateEvent inserts a new event (Admin only)
+func CreateEvent(w http.ResponseWriter, r *http.Request) {
+	var event models.Event
+	if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+
+	// Populate Day, Month, Year, Time from Date if empty
+	if event.Date != "" && (event.Year == "" || event.Month == "" || event.Day == "") {
+		// Try ISO/RFC3339 format
+		if parsedTime, err := time.Parse(time.RFC3339, event.Date); err == nil {
+			event.Year = strconv.Itoa(parsedTime.Year())
+			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
+			event.Day = strconv.Itoa(parsedTime.Day())
+			event.Time = parsedTime.Format("03:04 PM MST")
+		} else if parsedTime, err := time.Parse("2006-01-02T15:04", event.Date); err == nil {
+			event.Year = strconv.Itoa(parsedTime.Year())
+			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
+			event.Day = strconv.Itoa(parsedTime.Day())
+			event.Time = parsedTime.Format("03:04 PM MST")
+		} else if parsedTime, err := time.Parse("2006-01-02", event.Date); err == nil {
+			event.Year = strconv.Itoa(parsedTime.Year())
+			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
+			event.Day = strconv.Itoa(parsedTime.Day())
+			event.Time = "09:00 AM WAT"
+		}
+	}
+
+	// Set SeatsLeft to SeatsTotal if it's empty
+	if event.SeatsLeft == 0 {
+		event.SeatsLeft = event.SeatsTotal
+	}
+
+	// Create event externally if configured
+	if os.Getenv("EXTERNAL_SERVER_URL") != "" {
+		extID, err := CreateExternalEvent(event)
+		if err != nil {
+			WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to create external event: " + err.Error()})
+			return
+		}
+		event.ExternalID = extID
+	}
+
+	event.ID = getNextID("events")
+	coll := db.DB.Collection("events")
+	_, err := coll.InsertOne(context.Background(), event)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	WriteJSON(w, http.StatusCreated, event)
+}
+
+// UpdateEvent replaces an existing event (Admin only)
+func UpdateEvent(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid event ID"})
+		return
+	}
+
+	var event models.Event
+	if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+	event.ID = id
+
+	// Populate Day, Month, Year, Time from Date if empty
+	if event.Date != "" && (event.Year == "" || event.Month == "" || event.Day == "") {
+		if parsedTime, err := time.Parse(time.RFC3339, event.Date); err == nil {
+			event.Year = strconv.Itoa(parsedTime.Year())
+			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
+			event.Day = strconv.Itoa(parsedTime.Day())
+			event.Time = parsedTime.Format("03:04 PM MST")
+		} else if parsedTime, err := time.Parse("2006-01-02T15:04", event.Date); err == nil {
+			event.Year = strconv.Itoa(parsedTime.Year())
+			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
+			event.Day = strconv.Itoa(parsedTime.Day())
+			event.Time = parsedTime.Format("03:04 PM MST")
+		} else if parsedTime, err := time.Parse("2006-01-02", event.Date); err == nil {
+			event.Year = strconv.Itoa(parsedTime.Year())
+			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
+			event.Day = strconv.Itoa(parsedTime.Day())
+			event.Time = "09:00 AM WAT"
+		}
+	}
+
+	coll := db.DB.Collection("events")
+
+	// Get existing to find ExternalID
+	var existing models.Event
+	err = coll.FindOne(context.Background(), bson.M{"id": id}).Decode(&existing)
+	if err == nil {
+		event.ExternalID = existing.ExternalID
+		if existing.ExternalID != "" && os.Getenv("EXTERNAL_SERVER_URL") != "" {
+			if err := UpdateExternalEvent(existing.ExternalID, event); err != nil {
+				WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to update external event: " + err.Error()})
+				return
+			}
+		}
+	}
+
+	result, err := coll.ReplaceOne(context.Background(), bson.M{"id": id}, event)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if result.MatchedCount == 0 {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Event not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, event)
+}
+
+// DeleteEvent removes an event (Admin only)
+func DeleteEvent(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid event ID"})
+		return
+	}
+
+	coll := db.DB.Collection("events")
+
+	// Get existing to find ExternalID
+	var existing models.Event
+	err = coll.FindOne(context.Background(), bson.M{"id": id}).Decode(&existing)
+	if err == nil && existing.ExternalID != "" && os.Getenv("EXTERNAL_SERVER_URL") != "" {
+		if err := DeleteExternalEvent(existing.ExternalID); err != nil {
+			WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to delete external event: " + err.Error()})
 			return
 		}
 	}
 
-	WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Event not found"})
+	result, err := coll.DeleteOne(context.Background(), bson.M{"id": id})
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if result.DeletedCount == 0 {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Event not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]string{"message": "Event deleted successfully"})
+}
+
+// --- Shop Products Handlers ---
+
+// GetProducts returns list of shop products
+func GetProducts(w http.ResponseWriter, r *http.Request) {
+	coll := db.DB.Collection("products")
+	cursor, err := coll.Find(context.Background(), bson.M{})
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	defer cursor.Close(context.Background())
+
+	var products []models.Product
+	if err := cursor.All(context.Background(), &products); err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if products == nil {
+		products = []models.Product{}
+	}
+	WriteJSON(w, http.StatusOK, products)
+}
+
+// GetProductByID returns a single product by ID
+func GetProductByID(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid product ID"})
+		return
+	}
+
+	coll := db.DB.Collection("products")
+	var product models.Product
+	err = coll.FindOne(context.Background(), bson.M{"id": id}).Decode(&product)
+	if err != nil {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Product not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, product)
+}
+
+// CreateProduct inserts a new product (Admin only)
+func CreateProduct(w http.ResponseWriter, r *http.Request) {
+	var product models.Product
+	if err := json.NewDecoder(r.Body).Decode(&product); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+	product.ID = getNextID("products")
+	coll := db.DB.Collection("products")
+	_, err := coll.InsertOne(context.Background(), product)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	WriteJSON(w, http.StatusCreated, product)
+}
+
+// UpdateProduct replaces an existing product (Admin only)
+func UpdateProduct(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid product ID"})
+		return
+	}
+
+	var product models.Product
+	if err := json.NewDecoder(r.Body).Decode(&product); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+	product.ID = id
+
+	coll := db.DB.Collection("products")
+	result, err := coll.ReplaceOne(context.Background(), bson.M{"id": id}, product)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if result.MatchedCount == 0 {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Product not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, product)
+}
+
+// DeleteProduct removes a product (Admin only)
+func DeleteProduct(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid product ID"})
+		return
+	}
+
+	coll := db.DB.Collection("products")
+	result, err := coll.DeleteOne(context.Background(), bson.M{"id": id})
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if result.DeletedCount == 0 {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Product not found"})
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]string{"message": "Product deleted successfully"})
+}
+
+// UploadImageHandler handles uploading a multipart image file to GCS
+func UploadImageHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		WriteJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Method not allowed"})
+		return
+	}
+
+	// Limit upload size (e.g. 10MB)
+	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
+	err := r.ParseMultipartForm(10 << 20)
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "File too large or invalid multipart form"})
+		return
+	}
+
+	file, header, err := r.FormFile("image")
+	if err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Missing 'image' file parameter"})
+		return
+	}
+	defer file.Close()
+
+	// Call GCS upload
+	url, err := gcs.UploadFile(file, header)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	WriteJSON(w, http.StatusOK, map[string]string{"url": url})
 }
