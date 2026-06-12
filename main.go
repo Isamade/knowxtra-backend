@@ -34,6 +34,7 @@ func main() {
 
 	// --- Auth & Admin Login Route ---
 	mux.HandleFunc("POST /api/admin/login", handlers.LoginAdmin)
+	mux.HandleFunc("POST /api/admin/change-password", middleware.RequireAdmin(handlers.ChangeAdminPassword))
 
 	// --- Admin CRUD Routes (JWT Guard Protected) ---
 	// Quotes CRUD

@@ -11,6 +11,7 @@ import (
 
 	"knowxtra-backend/db"
 	"knowxtra-backend/gcs"
+	"knowxtra-backend/middleware"
 	"knowxtra-backend/models"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -645,4 +646,65 @@ func UploadImageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	WriteJSON(w, http.StatusOK, map[string]string{"url": url})
+}
+
+// ChangeAdminPassword updates the logged-in admin's password
+func ChangeAdminPassword(w http.ResponseWriter, r *http.Request) {
+	// 1. Get username from context
+	username, ok := r.Context().Value(middleware.AdminUsernameKey).(string)
+	if !ok || username == "" {
+		WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		return
+	}
+
+	// 2. Decode body
+	var req struct {
+		OldPassword string `json:"old_password"`
+		NewPassword string `json:"new_password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request body"})
+		return
+	}
+
+	if req.OldPassword == "" || req.NewPassword == "" {
+		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Both old and new passwords are required"})
+		return
+	}
+
+	// 3. Find admin in DB
+	coll := db.DB.Collection("admins")
+	var admin models.Admin
+	err := coll.FindOne(context.Background(), bson.M{"username": username}).Decode(&admin)
+	if err != nil {
+		WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Admin account not found"})
+		return
+	}
+
+	// 4. Verify old password
+	err = bcrypt.CompareHashAndPassword([]byte(admin.PasswordHash), []byte(req.OldPassword))
+	if err != nil {
+		WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect current password"})
+		return
+	}
+
+	// 5. Hash new password
+	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to hash new password"})
+		return
+	}
+
+	// 6. Update database
+	_, err = coll.UpdateOne(
+		context.Background(),
+		bson.M{"username": username},
+		bson.M{"$set": bson.M{"password_hash": string(newHash)}},
+	)
+	if err != nil {
+		WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to update password"})
+		return
+	}
+
+	WriteJSON(w, http.StatusOK, map[string]string{"message": "Password changed successfully"})
 }
