@@ -60,6 +60,15 @@ func main() {
 	// Upload API
 	mux.HandleFunc("POST /api/upload", middleware.RequireAdmin(handlers.UploadImageHandler))
 
+	// Orders Admin Endpoints
+	mux.HandleFunc("GET /api/admin/orders", middleware.RequireAdmin(handlers.GetOrders))
+	mux.HandleFunc("PUT /api/admin/orders/{id}/shipping-status", middleware.RequireAdmin(handlers.UpdateOrderShippingStatus))
+	mux.HandleFunc("PUT /api/admin/orders/{id}/payment-status", middleware.RequireAdmin(handlers.UpdateOrderPaymentStatus))
+
+	// Payment Integration Routes
+	mux.HandleFunc("POST /api/payments/initialize", handlers.InitializePayment)
+	mux.HandleFunc("POST /api/payments/verify", handlers.VerifyPayment)
+
 	// Apply Middlewares
 	handler := loggingMiddleware(corsMiddleware(mux))
 

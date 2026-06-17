@@ -1,5 +1,7 @@
 package models
 
+import "time"
+
 // Quote represents a quote of wisdom.
 type Quote struct {
 	ID     int    `json:"id" bson:"id"`
@@ -55,6 +57,26 @@ type Product struct {
 	Desc        string   `json:"desc" bson:"desc"`
 	Specs       []string `json:"specs" bson:"specs"`
 	ExternalURL string   `json:"external_url" bson:"external_url"`
+	IsDigital   bool     `json:"is_digital" bson:"is_digital"`
+}
+
+// Order represents a payment transaction / purchase order.
+type Order struct {
+	ID             string    `json:"id" bson:"_id,omitempty"`
+	ProductID      int       `json:"product_id" bson:"product_id"`
+	Quantity       int       `json:"quantity" bson:"quantity"`
+	Email          string    `json:"email" bson:"email"`
+	Amount         int       `json:"amount" bson:"amount"` // In kobo
+	Status         string    `json:"payment_status" bson:"status"` // "pending", "paid", "failed"
+	ShippingStatus string    `json:"shipping_status" bson:"shipping_status"` // "pending", "shipped", "delivered", "n/a"
+	Reference      string    `json:"reference" bson:"reference"`
+	FirstName      string    `json:"first_name" bson:"first_name"`
+	LastName       string    `json:"last_name" bson:"last_name"`
+	Phone          string    `json:"phone" bson:"phone"`
+	Address        string    `json:"address" bson:"address"`
+	City           string    `json:"city" bson:"city"`
+	State          string    `json:"state" bson:"state"`
+	CreatedAt      time.Time `json:"created_at" bson:"created_at"`
 }
 
 // Admin represents an administrator with login rights.
