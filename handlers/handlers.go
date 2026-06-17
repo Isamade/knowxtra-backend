@@ -371,17 +371,17 @@ func CreateEvent(w http.ResponseWriter, r *http.Request) {
 			event.Year = strconv.Itoa(parsedTime.Year())
 			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
 			event.Day = strconv.Itoa(parsedTime.Day())
-			event.Time = parsedTime.Format("03:04 PM MST")
+			event.Time = parsedTime.Format("03:04 PM")
 		} else if parsedTime, err := time.Parse("2006-01-02T15:04", event.Date); err == nil {
 			event.Year = strconv.Itoa(parsedTime.Year())
 			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
 			event.Day = strconv.Itoa(parsedTime.Day())
-			event.Time = parsedTime.Format("03:04 PM MST")
+			event.Time = parsedTime.Format("03:04 PM")
 		} else if parsedTime, err := time.Parse("2006-01-02", event.Date); err == nil {
 			event.Year = strconv.Itoa(parsedTime.Year())
 			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
 			event.Day = strconv.Itoa(parsedTime.Day())
-			event.Time = "09:00 AM WAT"
+			event.Time = "09:00 AM"
 		}
 	}
 
@@ -432,17 +432,17 @@ func UpdateEvent(w http.ResponseWriter, r *http.Request) {
 			event.Year = strconv.Itoa(parsedTime.Year())
 			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
 			event.Day = strconv.Itoa(parsedTime.Day())
-			event.Time = parsedTime.Format("03:04 PM MST")
+			event.Time = parsedTime.Format("03:04 PM")
 		} else if parsedTime, err := time.Parse("2006-01-02T15:04", event.Date); err == nil {
 			event.Year = strconv.Itoa(parsedTime.Year())
 			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
 			event.Day = strconv.Itoa(parsedTime.Day())
-			event.Time = parsedTime.Format("03:04 PM MST")
+			event.Time = parsedTime.Format("03:04 PM")
 		} else if parsedTime, err := time.Parse("2006-01-02", event.Date); err == nil {
 			event.Year = strconv.Itoa(parsedTime.Year())
 			event.Month = strings.ToUpper(parsedTime.Format("Jan"))
 			event.Day = strconv.Itoa(parsedTime.Day())
-			event.Time = "09:00 AM WAT"
+			event.Time = "09:00 AM"
 		}
 	}
 

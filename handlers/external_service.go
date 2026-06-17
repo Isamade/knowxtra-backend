@@ -195,15 +195,56 @@ func formatSessionDate(event models.Event) string {
 	return time.Now().AddDate(0, 1, 0).Format("2006-01-02T15:04:05.000Z")
 }
 
+// to24HourTime parses a time string in various formats and returns standard HH:MM 24-hour format
+func to24HourTime(timeStr string) string {
+	timeStr = strings.TrimSpace(timeStr)
+	if timeStr == "" {
+		return "09:00"
+	}
+
+	layouts := []string{
+		"03:04 PM MST",
+		"03:04 PM",
+		"15:04",
+		"3:04 PM",
+		"15:04:05",
+	}
+
+	for _, layout := range layouts {
+		if t, err := time.Parse(layout, timeStr); err == nil {
+			return t.Format("15:04")
+		}
+	}
+
+	// Try extracting the first two fields (e.g. "09:00 AM" from "09:00 AM WAT")
+	parts := strings.Fields(timeStr)
+	if len(parts) >= 2 {
+		candidate := parts[0] + " " + parts[1]
+		for _, layout := range []string{"03:04 PM", "3:04 PM"} {
+			if t, err := time.Parse(layout, candidate); err == nil {
+				return t.Format("15:04")
+			}
+		}
+	}
+
+	// Fallback check if it starts with a valid time structure (e.g., "09:00")
+	if len(timeStr) >= 5 && timeStr[2] == ':' {
+		// Clean up non-digits
+		cleanTime := timeStr[:5]
+		if _, err := time.Parse("15:04", cleanTime); err == nil {
+			return cleanTime
+		}
+	}
+
+	return "09:00"
+}
+
 // mapEventToExternalPayload creates the JSON payload for the external service
 func mapEventToExternalPayload(event models.Event) map[string]interface{} {
 	ticketPrice := parseNumericPrice(event.Price)
 	sessionDate := formatSessionDate(event)
 
-	sessionTime := event.Time
-	if sessionTime == "" {
-		sessionTime = "09:00"
-	}
+	sessionTime := to24HourTime(event.Time)
 
 	sessions := []map[string]interface{}{
 		{
